@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0a0a0a">
+<title>Hız Ölçüm</title>
+<style>
+  :root {
+    --bg: #0a0a0a;
+    --surface: #141414;
+    --border: #222;
+    --text: #f0f0f0;
+    --muted: #666;
+    --green: #00e676;
+    --green-dim: #00c45e;
+    --red: #ff4444;
+    --amber: #ffb300;
+    --blue: #4fc3f7;
+    --radius: 16px;
+    --font: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    min-height: 100dvh;
+    overscroll-behavior: none;
+  }
+
+  .app {
+    max-width: 430px;
+    margin: 0 auto;
+    padding: 0 0 32px;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Status bar */
+  .topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 16px 20px 8px;
+  }
+  .app-name {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .gps-pill {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px;
+    border-radius: 20px;
+    border: 1px solid var(--border);
+    font-size: 12px;
+    font-weight: 500;
+    background: var(--surface);
+    transition: all 0.3s;
+  }
+  .gps-dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--amber);
+    transition: background 0.3s;
+  }
+  .gps-pill.ok .gps-dot { background: var(--green); }
+  .gps-pill.err .gps-dot { background: var(--red); animation: blink 1s infinite; }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+  /* Büyük hız */
+  .speed-hero {
+    padding: 24px 20px 16px;
+    text-align: center;
+  }
+  .speed-label {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+  .speed-value {
+    font-size: 96px;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -4px;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+    transition: color 0.3s;
+  }
+  .speed-value.moving { color: var(--green); }
+  .speed-unit {
+    font-size: 18px;
+    font-weight: 400;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+
+  /* Metrik kartlar */
+  .metrics {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    padding: 0 16px;
+    margin-top: 8px;
+  }
+  .metric {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .metric-label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .metric-val {
+    font-size: 26px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -1px;
+    line-height: 1;
+  }
+  .metric-unit {
+    font-size: 12px;
+    color: var(--muted);
+    font-weight: 400;
+  }
+  .metric.highlight { border-color: #1a2a1a; background: #0d1a0d; }
+  .metric.highlight .metric-val { color: var(--green); }
+
+  /* Süre çubuğu */
+  .timer-row {
+    padding: 12px 16px 0;
+  }
+  .timer-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 18px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .timer-label { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+  .timer-val { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -1px; }
+
+  /* Ana buton */
+  .btn-area {
+    padding: 20px 16px 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: auto;
+  }
+  .main-btn {
+    width: 100%;
+    height: 68px;
+    border-radius: 34px;
+    border: none;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    transition: transform 0.12s, opacity 0.2s;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .main-btn:active { transform: scale(0.96); }
+  .main-btn.start { background: var(--green); color: #000; }
+  .main-btn.stop { background: var(--red); color: #fff; }
+  .main-btn.done { background: #1a1a1a; color: var(--muted); border: 1px solid var(--border); }
+  .main-btn:disabled { opacity: 0.35; }
+
+  .reset-btn {
+    width: 100%;
+    height: 48px;
+    border-radius: 24px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    font-size: 15px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: color 0.2s, border-color 0.2s;
+  }
+  .reset-btn:active { color: var(--text); }
+
+  /* Kayıtlar */
+  .records {
+    padding: 20px 16px 0;
+  }
+  .records-title {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 10px;
+    padding: 0 2px;
+  }
+  .record-item {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+  }
+  .record-left .rec-dist { font-size: 16px; font-weight: 700; }
+  .record-left .rec-time { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .record-right { text-align: right; }
+  .record-right .rec-speed { font-size: 16px; font-weight: 700; color: var(--blue); }
+  .record-right .rec-dur { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+  /* Gizli */
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div class="topbar">
+    <span class="app-name">Hız Ölçüm</span>
+    <div class="gps-pill" id="gpsPill">
+      <div class="gps-dot"></div>
+      <span id="gpsText">GPS bekleniyor</span>
+    </div>
+  </div>
+
+  <!-- Anlık hız -->
+  <div class="speed-hero">
+    <div class="speed-label">Anlık Hız</div>
+    <div class="speed-value" id="speedVal">0</div>
+    <div class="speed-unit">km/s</div>
+  </div>
+
+  <!-- 4 metrik -->
+  <div class="metrics">
+    <div class="metric highlight">
+      <div class="metric-label">Mesafe</div>
+      <div class="metric-val" id="distVal">—</div>
+      <div class="metric-unit" id="distUnit">—</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">Ort. Hız</div>
+      <div class="metric-val" id="avgVal">—</div>
+      <div class="metric-unit">km/s</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">Maks. Hız</div>
+      <div class="metric-val" id="maxVal">—</div>
+      <div class="metric-unit">km/s</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">Son Sonuç</div>
+      <div class="metric-val" id="lastVal">—</div>
+      <div class="metric-unit">km/s ort.</div>
+    </div>
+  </div>
+
+  <!-- Süre -->
+  <div class="timer-row">
+    <div class="timer-card">
+      <span class="timer-label">Süre</span>
+      <span class="timer-val" id="timerVal">00:00</span>
+    </div>
+  </div>
+
+  <!-- Butonlar -->
+  <div class="btn-area">
+    <button class="main-btn start" id="mainBtn" onclick="handleBtn()" disabled>
+      ▶ Başlat
+    </button>
+    <button class="reset-btn hidden" id="resetBtn" onclick="resetAll()">
+      ↺ Sıfırla
+    </button>
+  </div>
+
+  <!-- Kayıtlar -->
+  <div class="records" id="recordsSection" style="display:none">
+    <div class="records-title">Geçmiş Ölçümler</div>
+    <div id="recordsList"></div>
+  </div>
+
+</div>
+
+<script>
+// State
+let state = 'idle'; // idle | measuring | done
+let watchId = null;
+let lastPos = null;
+let startTime = null;
+let totalDist = 0;    // metre
+let maxSpeed = 0;
+let timerInterval = null;
+let records = [];
+
+// GPS başlat
+if (!navigator.geolocation) {
+  setGPS('err', 'GPS desteklenmiyor');
+} else {
+  navigator.geolocation.getCurrentPosition(onGPSok, onGPSerr, {
+    enableHighAccuracy: true, timeout: 20000
+  });
+}
+
+function onGPSok(pos) {
+  setGPS('ok', 'GPS bağlı');
+  document.getElementById('mainBtn').disabled = false;
+  lastPos = pos;
+  updateSpeedDisplay(pos.coords.speed);
+  startWatch();
+}
+
+function onGPSerr(e) {
+  setGPS('err', e.code === 1 ? 'İzin reddedildi' : 'GPS bulunamadı');
+}
+
+function startWatch() {
+  if (watchId !== null) return;
+  watchId = navigator.geolocation.watchPosition(pos => {
+    updateSpeedDisplay(pos.coords.speed);
+    if (state === 'measuring' && lastPos) {
+      const d = haversine(lastPos.coords, pos.coords);
+      if (d >= 0) totalDist += d;
+      const spd = pos.coords.speed >= 0 ? pos.coords.speed * 3.6 : 0;
+      if (spd > maxSpeed) maxSpeed = spd;
+      updateMetrics();
+    }
+    lastPos = pos;
+  }, onGPSerr, { enableHighAccuracy: true, maximumAge: 1000, timeout: 15000 });
+}
+
+function updateSpeedDisplay(rawSpeed) {
+  const spd = (rawSpeed !== null && rawSpeed >= 0) ? rawSpeed * 3.6 : 0;
+  const el = document.getElementById('speedVal');
+  el.textContent = Math.round(spd);
+  el.classList.toggle('moving', spd > 2);
+}
+
+function updateMetrics() {
+  const distKm = totalDist / 1000;
+  const elapsed = (Date.now() - startTime) / 1000;
+  const avgSpd = elapsed > 0 ? (distKm / (elapsed / 3600)) : 0;
+
+  if (totalDist < 1000) {
+    document.getElementById('distVal').textContent = Math.round(totalDist);
+    document.getElementById('distUnit').textContent = 'metre';
+  } else {
+    document.getElementById('distVal').textContent = distKm.toFixed(2);
+    document.getElementById('distUnit').textContent = 'km';
+  }
+  document.getElementById('avgVal').textContent = Math.round(avgSpd);
+  document.getElementById('maxVal').textContent = Math.round(maxSpeed);
+}
+
+// Buton
+function handleBtn() {
+  if (state === 'idle') {
+    state = 'measuring';
+    startTime = Date.now();
+    totalDist = 0;
+    maxSpeed = 0;
+    document.getElementById('distVal').textContent = '0';
+    document.getElementById('distUnit').textContent = 'metre';
+    document.getElementById('avgVal').textContent = '0';
+    document.getElementById('maxVal').textContent = '0';
+    document.getElementById('mainBtn').className = 'main-btn stop';
+    document.getElementById('mainBtn').innerHTML = '■ Durdur';
+
+    timerInterval = setInterval(() => {
+      const s = Math.floor((Date.now() - startTime) / 1000);
+      document.getElementById('timerVal').textContent = formatTime(s);
+    }, 500);
+
+  } else if (state === 'measuring') {
+    state = 'done';
+    clearInterval(timerInterval);
+
+    const distKm = totalDist / 1000;
+    const elapsed = (Date.now() - startTime) / 1000;
+    const avg = elapsed > 0 ? distKm / (elapsed / 3600) : 0;
+
+    document.getElementById('lastVal').textContent = Math.round(avg);
+    document.getElementById('mainBtn').className = 'main-btn done';
+    document.getElementById('mainBtn').innerHTML = '✓ Tamamlandı';
+    document.getElementById('mainBtn').disabled = true;
+    document.getElementById('resetBtn').classList.remove('hidden');
+
+    const rec = {
+      dist: distKm,
+      avg: avg,
+      max: maxSpeed,
+      dur: elapsed,
+      time: new Date()
+    };
+    records.unshift(rec);
+    renderRecords();
+  }
+}
+
+function resetAll() {
+  state = 'idle';
+  totalDist = 0;
+  maxSpeed = 0;
+  startTime = null;
+  document.getElementById('distVal').textContent = '—';
+  document.getElementById('distUnit').textContent = '—';
+  document.getElementById('avgVal').textContent = '—';
+  document.getElementById('maxVal').textContent = '—';
+  document.getElementById('timerVal').textContent = '00:00';
+  document.getElementById('mainBtn').className = 'main-btn start';
+  document.getElementById('mainBtn').innerHTML = '▶ Başlat';
+  document.getElementById('mainBtn').disabled = false;
+  document.getElementById('resetBtn').classList.add('hidden');
+}
+
+function renderRecords() {
+  const sec = document.getElementById('recordsSection');
+  const list = document.getElementById('recordsList');
+  if (records.length === 0) { sec.style.display = 'none'; return; }
+  sec.style.display = 'block';
+  list.innerHTML = records.map(r => `
+    <div class="record-item">
+      <div class="record-left">
+        <div class="rec-dist">${r.dist < 1 ? Math.round(r.dist*1000)+' m' : r.dist.toFixed(2)+' km'}</div>
+        <div class="rec-time">${r.time.toLocaleTimeString('tr-TR', {hour:'2-digit',minute:'2-digit',second:'2-digit'})}</div>
+      </div>
+      <div class="record-right">
+        <div class="rec-speed">${Math.round(r.avg)} km/s</div>
+        <div class="rec-dur">${formatTime(Math.round(r.dur))}</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function setGPS(status, text) {
+  const pill = document.getElementById('gpsPill');
+  const txt = document.getElementById('gpsText');
+  pill.className = 'gps-pill ' + status;
+  txt.textContent = text;
+}
+
+function formatTime(s) {
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = s % 60;
+  if (h > 0) return `${pad(h)}:${pad(m)}:${pad(sec)}`;
+  return `${pad(m)}:${pad(sec)}`;
+}
+function pad(n) { return String(n).padStart(2,'0'); }
+
+function haversine(c1, c2) {
+  const R = 6371000; // metre
+  const dLat = (c2.latitude - c1.latitude) * Math.PI / 180;
+  const dLon = (c2.longitude - c1.longitude) * Math.PI / 180;
+  const a = Math.sin(dLat/2)**2 +
+    Math.cos(c1.latitude*Math.PI/180) * Math.cos(c2.latitude*Math.PI/180) *
+    Math.sin(dLon/2)**2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+}
+</script>
+</body>
+</html>
